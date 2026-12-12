@@ -1,10 +1,13 @@
-import re
-
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from setup_cli.core.models import DoctorReport, Status, sanitize_model_name
+from setup_cli.core.models import (
+    DoctorReport,
+    Status,
+    redact_text,
+    sanitize_model_name,
+)
 from setup_cli.locales import check_name, messages, status_label
 
 STYLE = {
@@ -18,13 +21,7 @@ STYLE = {
 
 def _safe_text(value: object) -> Text:
     # Rich Text bypasses markup parsing; control sequences are stripped before rendering.
-    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", str(value))
-    cleaned = re.sub(
-        r"(?:/(?:Users|home|private|tmp|opt/homebrew|Applications|Library|Volumes|usr/local|var/folders)/[^\s]+|[A-Za-z]:\\(?:Users\\)?[^\s]+)",
-        "[local path omitted]",
-        cleaned,
-    )
-    return Text(cleaned)
+    return Text(redact_text(str(value)))
 
 
 def render_terminal(
@@ -33,10 +30,11 @@ def render_terminal(
     console = console or Console()
     msg = messages(language)
     console.print(Text(msg["title"], style="bold"))
-    system = " · ".join(
-        str(report.platform.get(key, "unknown"))
-        for key in ("operating_system", "architecture")
-    )
+    os_label = str(report.platform.get("operating_system", "unknown"))
+    distribution_name = report.platform.get("distribution_name")
+    if isinstance(distribution_name, str) and distribution_name and distribution_name != "unknown":
+        os_label = f"{os_label} ({distribution_name})"
+    system = f"{os_label} · {report.platform.get('architecture', 'unknown')}"
     console.print(
         _safe_text(
             f"{system} · Python {report.platform.get('python_version', 'unknown')}"

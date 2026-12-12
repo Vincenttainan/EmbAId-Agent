@@ -30,10 +30,11 @@ def check_installation(required: bool = False) -> CheckResult:
             required=required,
             message_key="ollama.installation.error",
         )
-    output = (result.stdout or result.stderr).strip()
     import re
 
-    match = re.search(r"\d+(?:\.\d+){0,3}", output)
+    match = re.search(r"\d+(?:\.\d+){0,3}", result.stdout or "") or re.search(
+        r"\d+(?:\.\d+){0,3}", result.stderr or ""
+    )
     version = match.group(0) if match else None
     if not version or parse_version(version) is None:
         return CheckResult(
