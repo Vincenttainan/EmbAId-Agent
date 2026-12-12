@@ -49,6 +49,14 @@ def _child_environment() -> dict[str, str]:
         "fnm_dir",
         "fnm_multishell_path",
         "pnpm_home",
+        "xdg_config_home",
+        "xdg_cache_home",
+        "xdg_data_home",
+        "xdg_state_home",
+        "xdg_runtime_dir",
+        "lang",
+        "lc_all",
+        "lc_ctype",
     }
     env = {key: value for key, value in os.environ.items() if key.lower() in allowed}
     # A Corepack shim must never download pnpm as a side effect of a version check.

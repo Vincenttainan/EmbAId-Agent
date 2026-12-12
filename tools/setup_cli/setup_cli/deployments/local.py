@@ -272,9 +272,9 @@ def _api_venv_python(root: Path) -> Path | None:
     """Return the API environment interpreter using its Unix or Windows layout."""
     venv = root / "apps/api/.venv"
     candidates = (
-        (venv / "Scripts/python.exe", venv / "bin/python")
+        (venv / "Scripts/python.exe", venv / "bin/python", venv / "bin/python3")
         if os.name == "nt"
-        else (venv / "bin/python", venv / "Scripts/python.exe")
+        else (venv / "bin/python", venv / "bin/python3", venv / "Scripts/python.exe")
     )
     for candidate in candidates:
         if candidate.is_file():
@@ -394,10 +394,22 @@ def _api_dependencies(root: Path) -> CheckResult:
             required=True,
             message_key="dependencies.api.missing_environment",
         )
-    site_packages = list((venv / "lib").glob("python*/site-packages"))
+    site_packages: list[Path] = []
+    seen_site_packages: set[Path] = set()
+    for lib_dir_name in ("lib", "lib64"):
+        for candidate in sorted((venv / lib_dir_name).glob("python*/site-packages")):
+            if not candidate.is_dir():
+                continue
+            resolved = candidate.resolve()
+            if resolved not in seen_site_packages:
+                seen_site_packages.add(resolved)
+                site_packages.append(candidate)
     windows_site = venv / "Lib/site-packages"
     if windows_site.is_dir():
-        site_packages.append(windows_site)
+        resolved_windows_site = windows_site.resolve()
+        if resolved_windows_site not in seen_site_packages:
+            seen_site_packages.add(resolved_windows_site)
+            site_packages.append(windows_site)
     if not site_packages:
         return CheckResult(
             "dependencies.api",
@@ -665,18 +677,19 @@ def run_diagnostics(
     pyproject = python_project.read_text(encoding="utf-8-sig")
     py_min_match = re.search(r'requires-python\s*=\s*">=([0-9.]+)"', pyproject)
     python_min = py_min_match.group(1) if py_min_match else None
+    operating_system = platform_info.get("operating_system")
     homebrew_check = (
         CheckResult(
             "tool.homebrew",
             "tool",
             Status.SKIPPED,
-            "Homebrew is not applicable on Windows; check skipped.",
+            f"Homebrew is not applicable on {operating_system}; check skipped.",
             "",
             required=False,
             message_key="tool.homebrew.not_applicable",
             message_params={"tool": "Homebrew"},
         )
-        if platform_info.get("operating_system") == "Windows"
+        if operating_system in {"Windows", "Linux"}
         else _tool("tool.homebrew", ["brew", "--version"], False)
     )
     checks.extend(
