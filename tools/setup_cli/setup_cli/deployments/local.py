@@ -19,6 +19,8 @@ from setup_cli.core.versions import at_least, is_prerelease, parse_version
 from setup_cli.platforms import get_platform_adapter
 from setup_cli.providers.ollama import OllamaProvider
 
+DEFAULT_TOOL_VERSION_PROBE_TIMEOUT_SECONDS = 3.0
+
 if TYPE_CHECKING:
     from setup_cli.installation.context import ExecutionContext
 
@@ -146,6 +148,7 @@ def _tool(
     environment: Mapping[str, str] | None = None,
     executable: Path | None = None,
     node_executable: Path | None = None,
+    timeout: float = DEFAULT_TOOL_VERSION_PROBE_TIMEOUT_SECONDS,
 ) -> CheckResult:
     required_version = f"=={minimum}" if exact else f">={minimum}" if minimum else None
     tool_name = {
@@ -162,7 +165,7 @@ def _tool(
         if executable
         else command
     )
-    options = {"timeout": 3}
+    options = {"timeout": timeout}
     if cwd is not None:
         options["cwd"] = cwd
     if environment is not None:
@@ -315,7 +318,9 @@ def _find_python(
         if store_candidate is None:
             store_candidate = found
         if non_store_path is None:
-            search = path_value if path_value is not None else os.environ.get("PATH", "")
+            search = (
+                path_value if path_value is not None else os.environ.get("PATH", "")
+            )
             non_store_path = os.pathsep.join(
                 entry
                 for entry in search.split(os.pathsep)
