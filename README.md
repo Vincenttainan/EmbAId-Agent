@@ -44,6 +44,7 @@ responsibilities and [SECURITY.md](SECURITY.md) for private vulnerability report
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Getting started](#getting-started)
+  - [Guided local launch](#guided-local-launch)
 - [Your first agent](#your-first-agent)
 - [Configuration](#configuration)
 - [Embedding the widget](#embedding-the-widget)
@@ -597,8 +598,10 @@ vectors, so a crawl can be cleanly undone in one action.
 
 - Chrome extension: ask any website a question without an account; opens the site's own
   assistant when it has one
-- Environment Doctor (`tools/setup_cli`): checks a local deployment on macOS Apple Silicon and
-  Windows 10/11; the guided setup wizard currently supports macOS
+- Environment Doctor (`tools/setup_cli`): checks local deployments on macOS Apple Silicon,
+  Windows 10/11, and supported Linux distributions. The Setup Wizard and Bootstrap support macOS
+  Apple Silicon; the Interactive Launcher is limited to that platform and its documented local
+  Ollama profile.
 
 ---
 
@@ -676,7 +679,7 @@ EmbAId-Agent/
 ├── packages/
 │   └── sdk-js/                  @embaid/sdk-js official TypeScript client
 ├── tools/
-│   └── setup_cli/               Environment Doctor and setup wizard
+│   └── setup_cli/               Environment Doctor, Setup Wizard, and Interactive Launcher
 ├── docker/                      docker-compose.yml and Dockerfiles
 └── .github/                     CI workflows and README screenshots
 ```
@@ -700,6 +703,38 @@ conversation on machines you control.
 
 Paths A and B need no database server, no Redis, and no Docker: SQLite, FAISS, and an in-process
 job runner are the defaults.
+
+### Guided local launch
+
+The Interactive Launcher is a guided option for **Path A**, not a fourth deployment architecture.
+It currently supports macOS Apple Silicon (`arm64`), a local deployment with Ollama for chat and
+embeddings, SQLite, FAISS, inline jobs (`QUEUE_ENABLED=false`), and an interactive Terminal. It
+does not cover cloud-model or Docker deployments.
+
+```bash
+git clone https://github.com/ShiYu0318/EmbAId-Agent.git
+cd EmbAId-Agent
+bash tools/setup_cli/launch.sh --lang en
+```
+
+Prepare Git, Apple Command Line Tools, and any required Homebrew installation yourself. Bootstrap
+does not install Homebrew. When needed, it asks for authorization before preparing the shared CLI
+environment. The Launcher checks installation readiness and asks before entering the Setup Wizard
+when required conditions are missing. The Wizard keeps its configuration preview and individual
+operation approvals; after successful setup and fresh verification, the Launcher continues into
+runtime startup. An already prepared installation can use the same command directly.
+
+After Runtime Ready, the Launcher opens the Dashboard by default and stays in the foreground. Its
+interactive menu can check service status, restart services, or stop and exit. Add `--no-browser` to
+skip automatic browser opening while keeping manual Dashboard opening available:
+
+```bash
+bash tools/setup_cli/launch.sh --lang en --no-browser
+```
+
+See the [Setup CLI guide](tools/setup_cli/README.md#phase-3-interactive-launcher) for the supported
+scope, options, lifecycle, and limitations. The existing manual Path A/B and Docker instructions
+below remain available.
 
 ### Prerequisites
 
@@ -766,7 +801,8 @@ pnpm dev
 
 This runs steps 3 and 4 together in one terminal, prefixes each line with `[api]` or
 `[dashboard]`, and stops both services on Ctrl+C or when either one exits. To run them in separate
-terminals instead, follow steps 3 and 4.
+terminals instead, follow steps 3 and 4. `pnpm dev` is a developer launch shortcut; it does not
+perform the Interactive Launcher's installation setup, readiness checks, or managed menu workflow.
 
 **3. Start the API** (first terminal):
 
@@ -1101,6 +1137,9 @@ install it and for the `GUEST_*` server settings.
 | `provider_unavailable: openai_api_key is not set` | The project uses a provider without a key. Add the key, or switch the project's models under **Settings**. |
 | `expected N dimensions, not M` | `EMBEDDING_DIMENSIONS` does not match the embedding model. The dashboard's **Settings** page shows the real size (as does `GET /v1/system/status`). Fix it, then see [Changing the embedding model](#models). |
 | Ollama: connection refused | Start Ollama (`ollama serve`) and check `OLLAMA_BASE_URL`. From Docker, the host is `host.docker.internal`. |
+| Launcher reports an unsupported platform or deployment | The Launcher supports only the documented macOS Apple Silicon local Ollama profile. Use the manual Path A/B or Docker instructions for other profiles. |
+| Launcher reports a port conflict or cleanup failure | Do not kill a process by port or name. Check the structured diagnostic and confirm service ownership before retrying or restarting. |
+| Node.js post-install version probe times out | The Wizard uses one bounded 15-second post-install probe. A timeout does not retry the probe or installation automatically; review the diagnostic and start a fresh diagnosis before another authorized setup attempt. |
 | The dashboard cannot reach the API, or shows a CORS error | Add the dashboard's address to `CORS_ORIGINS`, and check `NEXT_PUBLIC_API_URL`. |
 | The widget does not appear on a website | Open the browser console. `widget.js` 404: build the widget. `403`: add the site to the key's allowed origins. Mixed-content error: serve the API over https. |
 | "Continue with Google" is missing | Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. |

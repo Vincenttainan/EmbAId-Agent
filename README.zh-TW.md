@@ -41,6 +41,7 @@
 - [技術棧](#技術棧)
 - [專案結構](#專案結構)
 - [快速開始](#快速開始)
+  - [引導式本機啟動](#引導式本機啟動)
 - [建立你的第一個 Agent](#建立你的第一個-agent)
 - [設定](#設定)
 - [嵌入 Agent](#嵌入-agent)
@@ -470,8 +471,7 @@ flowchart LR
 ### 其他用戶端與工具
 
 - Chrome 擴充功能：不用登入就能對任何網站提問；網站本身有 EmbAId 助理時直接打開它
-- 環境診斷工具（`tools/setup_cli`）：檢查 macOS Apple Silicon 與 Windows 10／11 的本機部署環境；
-  引導式安裝精靈目前支援 macOS
+- 環境診斷工具（`tools/setup_cli`）：檢查 macOS Apple Silicon、Windows 10／11 與受支援 Linux 發行版的本機部署環境。安裝精靈與 Bootstrap 支援 Apple Silicon macOS；互動式 Launcher 僅支援此平台及文件列出的本機 Ollama 設定
 
 ---
 
@@ -543,7 +543,7 @@ EmbAId-Agent/
 ├── packages/
 │   └── sdk-js/                  @embaid/sdk-js 官方 TypeScript 用戶端
 ├── tools/
-│   └── setup_cli/               環境診斷工具與安裝精靈
+│   └── setup_cli/               環境診斷工具、安裝精靈與互動式 Launcher
 ├── docker/                      docker-compose.yml 與 Dockerfile
 └── .github/                     CI 工作流程與 README 截圖
 ```
@@ -564,6 +564,32 @@ EmbAId Agent 有三種執行方式。不論哪一種，文件、向量和對話�
 | **C. Docker** | 有 Compose 的 Docker | 想要接近正式環境的架構：Postgres、Redis 和獨立的 worker。 |
 
 A 和 B 不需要資料庫伺服器、Redis 或 Docker。預設使用 SQLite、FAISS，背景工作直接在 API 裡執行。
+
+### 引導式本機啟動
+
+互動式 Launcher 是 **方式 A** 的引導選項，不是第四種部署架構。目前僅支援 macOS Apple Silicon（`arm64`）、本機部署，
+並以本機 Ollama 作為聊天與嵌入模型供應商；資料庫使用 SQLite、搜尋使用 FAISS、背景工作使用 inline 模式
+（`QUEUE_ENABLED=false`），並需要互動式 Terminal。不涵蓋雲端模型或 Docker 部署。
+
+```bash
+git clone https://github.com/ShiYu0318/EmbAId-Agent.git
+cd EmbAId-Agent
+bash tools/setup_cli/launch.sh --lang zh-TW
+```
+
+請自行準備 Git、Apple Command Line Tools，以及安裝操作需要的 Homebrew。Bootstrap 不會安裝 Homebrew；必要時會先取得授權，
+再準備共用 CLI 環境。Launcher 會檢查安裝就緒狀態；若缺少必要條件，會先詢問是否進入 Setup Wizard。Wizard 保留設定預覽與
+各項操作的個別授權；安裝完成並重新驗證後，Launcher 會接續啟動 Runtime。已完成安裝的環境也可直接使用相同指令啟動。
+
+Runtime Ready 後預設會開啟 Dashboard，Launcher 會留在前景執行。互動選單可檢查服務狀態、重新啟動服務，或停止並離開。
+使用 `--no-browser` 可停用自動開啟瀏覽器；之後仍可由選單手動開啟 Dashboard：
+
+```bash
+bash tools/setup_cli/launch.sh --lang zh-TW --no-browser
+```
+
+完整支援範圍、選項、生命週期與限制請見[Setup CLI 指南](tools/setup_cli/README.md#phase-3-互動式-launcher)。下方原有的
+方式 A／B 手動流程與方式 C Docker 指引仍可照常使用。
 
 ### 前置需求
 
@@ -626,7 +652,7 @@ pnpm dev
 ```
 
 它會在同一個終端機裡同時執行第 3、4 步，每行輸出前面標上 `[api]` 或 `[dashboard]`。按 Ctrl+C，或其中一個服務
-結束時，兩個服務都會停止。想分開在兩個終端機啟動的話，照第 3、4 步操作即可。
+結束時，兩個服務都會停止。想分開在兩個終端機啟動的話，照第 3、4 步操作即可。`pnpm dev` 是開發者啟動捷徑；不會執行互動式 Launcher 的安裝準備、就緒檢查或受管理選單流程。
 
 **3. 啟動 API**（第一個終端機）：
 
@@ -930,6 +956,9 @@ Widget 適合用在你自己擁有的網站；EmbAId Chrome 擴充功能則涵�
 | `provider_unavailable: openai_api_key is not set` | 專案使用的供應商沒有金鑰。補上金鑰，或在「設定」把專案改用其他模型。 |
 | `expected N dimensions, not M` | `EMBEDDING_DIMENSIONS` 和向量模型不一致。儀表板的「設定」頁會顯示實際的維度（`GET /v1/system/status` 也有）。改正後參考[更換向量模型](#模型)。 |
 | Ollama：connection refused | 啟動 Ollama（`ollama serve`），並確認 `OLLAMA_BASE_URL`。從 Docker 連線時，主機是 `host.docker.internal`。 |
+| Launcher 回報平台或部署方式不支援 | Launcher 僅支援文件列出的 macOS Apple Silicon 本機 Ollama 設定；其他方式請使用方式 A／B 手動流程或 Docker 指引。 |
+| Launcher 回報連接埠衝突或清理失敗 | 不要依連接埠或程序名稱任意終止程序。先查看結構化診斷，並確認服務所有權，再決定是否重試或重新啟動。 |
+| Node.js 安裝後版本探測逾時 | Wizard 會進行一次有界的 15 秒安裝後探測。逾時不會自動重試探測或安裝；請先查看診斷，再重新診斷並授權新的安裝嘗試。 |
 | 儀表板連不到 API，或出現 CORS 錯誤 | 把儀表板的網址加進 `CORS_ORIGINS`，並確認 `NEXT_PUBLIC_API_URL`。 |
 | 網站上沒有出現 widget | 打開瀏覽器主控台。`widget.js` 404：建置 widget。`403`：把網站加進金鑰的允許網域。混合內容錯誤：用 https 提供 API。 |
 | 看不到「使用 Google 繼續」 | 設定 `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET`。 |
